@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Neon Crash</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: rgba(14, 19, 33, 0.82);
+      --panel-border: rgba(130, 160, 255, 0.14);
+      --text: #eef3ff;
+      --muted: #9aa7c6;
+      --cyan: #43f3ff;
+      --pink: #ff4fd8;
+      --green: #59ffb1;
+      --red: #ff5e7a;
+      --yellow: #ffd86b;
+      --shadow: 0 0 24px rgba(67, 243, 255, 0.16), 0 0 48px rgba(255, 79, 216, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top, rgba(67, 243, 255, 0.12), transparent 35%),
+        radial-gradient(circle at bottom right, rgba(255, 79, 216, 0.14), transparent 28%),
+        linear-gradient(180deg, #050810 0%, #090f1d 100%);
+      display: grid;
+      place-items: center;
+      padding: 18px;
+    }
+
+    .game {
+      width: min(100%, 1080px);
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(16px);
+      border-radius: 26px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      padding: 18px 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--cyan), var(--pink));
+      box-shadow: 0 0 14px var(--cyan), 0 0 24px var(--pink);
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .stat {
+      min-width: 118px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.76rem;
+      margin-bottom: 4px;
+    }
+
+    .stat-value {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .streak-stat {
+      border-color: rgba(255, 216, 107, 0.22);
+      box-shadow: 0 0 18px rgba(255, 216, 107, 0.08) inset;
+    }
+
+    .streak-value {
+      color: var(--yellow);
+    }
+
+    .arena {
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1.45fr 0.95fr;
+      gap: 18px;
+    }
+
+    .chart-card,
+    .control-card {
+      background: rgba(255,255,255,0.025);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 22px;
+      padding: 18px;
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 400px;
+      border-radius: 18px;
+      overflow: hidden;
+      background:
+        linear-gradient(to right, rgba(255,255,255,0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.05) 1px, transparent 1px),
+        radial-gradient(circle at bottom left, rgba(67,243,255,0.12), transparent 25%),
+        rgba(6, 10, 19, 0.95);
+      background-size: 44px 44px, 44px 44px, auto, auto;
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .center-readout {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .multiplier {
+      font-size: clamp(2.6rem, 7vw, 5.4rem);
+      line-height: 1;
+      font-weight: 800;
+      text-shadow: 0 0 24px rgba(67,243,255,0.25), 0 0 40px rgba(255,79,216,0.15);
+      transition: transform 0.12s ease;
+    }
+
+    .multiplier.live { color: var(--cyan); }
+    .multiplier.banked { color: var(--green); }
+    .multiplier.crashed { color: var(--red); }
+    .multiplier.locked { color: var(--yellow); }
+    .multiplier.idle { color: var(--text); }
+
+    .subtext {
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+      max-width: 28rem;
+      margin-inline: auto;
+    }
+
+    .control-card {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      justify-content: space-between;
+    }
+
+    .score-box,
+    .result-card,
+    .compare-card,
+    .daily-card {
+      padding: 18px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .score-label,
+    .section-label {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .score-value {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-self: flex-start;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      color: var(--muted);
+    }
+
+    .status-pill.live { color: var(--cyan); box-shadow: 0 0 12px rgba(67,243,255,0.15) inset; }
+    .status-pill.banked { color: var(--green); box-shadow: 0 0 12px rgba(89,255,177,0.12) inset; }
+    .status-pill.crashed { color: var(--red); box-shadow: 0 0 12px rgba(255,94,122,0.12) inset; }
+    .status-pill.locked { color: var(--yellow); box-shadow: 0 0 12px rgba(255,216,107,0.12) inset; }
+    .status-pill.idle { color: var(--text); }
+
+    .daily-card {
+      border-color: rgba(255,216,107,0.16);
+    }
+
+    .daily-row,
+    .compare-row,
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: baseline;
+      padding: 6px 0;
+    }
+
+    .daily-row strong,
+    .compare-row strong,
+    .result-row strong,
+    .details strong {
+      color: var(--text);
+    }
+
+    .countdown {
+      color: var(--yellow);
+      font-weight: 800;
+      font-size: 1.12rem;
+    }
+
+    .buttons,
+    .secondary-buttons {
+      display: grid;
+      gap: 12px;
+    }
+
+    .buttons {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .secondary-buttons {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    button {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      border-radius: 16px;
+      padding: 15px 16px;
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+      color: var(--text);
+    }
+
+    button:hover:not(:disabled) { transform: translateY(-1px); }
+    button:active:not(:disabled) { transform: translateY(1px) scale(0.99); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .push-btn {
+      background: linear-gradient(135deg, rgba(67,243,255,0.18), rgba(67,243,255,0.06));
+      border: 1px solid rgba(67,243,255,0.35);
+      box-shadow: 0 0 20px rgba(67,243,255,0.18);
+    }
+
+    .bank-btn {
+      background: linear-gradient(135deg, rgba(89,255,177,0.2), rgba(89,255,177,0.06));
+      border: 1px solid rgba(89,255,177,0.35);
+      box-shadow: 0 0 20px rgba(89,255,177,0.16);
+    }
+
+    .restart-btn,
+    .start-btn {
+      width: 100%;
+      background: linear-gradient(135deg, rgba(255,79,216,0.18), rgba(255,79,216,0.06));
+      border: 1px solid rgba(255,79,216,0.35);
+      box-shadow: 0 0 20px rgba(255,79,216,0.14);
+    }
+
+    .share-btn {
+      background: linear-gradient(135deg, rgba(255,216,107,0.18), rgba(255,216,107,0.06));
+      border: 1px solid rgba(255,216,107,0.35);
+      box-shadow: 0 0 20px rgba(255,216,107,0.12);
+    }
+
+    .ghost-btn {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .share-status {
+      min-height: 1.1rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    .result-card {
+      display: grid;
+      gap: 6px;
+    }
+
+    .result-headline {
+      font-size: 1.2rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .challenge-line {
+      color: var(--pink);
+      font-weight: 700;
+      margin-top: 8px;
+    }
+
+    .compare-grid {
+      display: grid;
+      gap: 4px;
+    }
+
+    .details {
+      display: grid;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .footer-note {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .glow-text {
+      text-shadow: 0 0 18px rgba(255, 216, 107, 0.14);
+    }
+
+    @media (max-width: 900px) {
+      .arena {
+        grid-template-columns: 1fr;
+      }
+
+      .chart-wrap {
+        height: 340px;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .topbar, .arena { padding: 14px; }
+      .chart-card, .control-card { padding: 14px; }
+      .buttons, .secondary-buttons { grid-template-columns: 1fr; }
+      .stat { min-width: calc(50% - 6px); flex: 1; }
+      .daily-row, .compare-row, .result-row { font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game">
+    <section class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>NEON CRASH</span>
+      </div>
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-label">Best Bank</div>
+          <div class="stat-value" id="bestBank">0.00x</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Rounds</div>
+          <div class="stat-value" id="rounds">0</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Wins</div>
+          <div class="stat-value" id="wins">0</div>
+        </div>
+        <div class="stat streak-stat">
+          <div class="stat-label">Streak</div>
+          <div class="stat-value streak-value glow-text" id="streak">0 days</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="arena">
+      <div class="chart-card">
+        <div class="chart-wrap">
+          <canvas id="chart"></canvas>
+          <div class="center-readout">
+            <div>
+              <div id="multiplier" class="multiplier idle">1.00x</div>
+              <div id="message" class="subtext">Your daily run is waiting. Hit start when you're ready.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div>
+          <div id="statusPill" class="status-pill idle">Ready</div>
+
+          <div class="daily-card" style="margin-top: 14px;">
+            <div class="section-label">Daily Run</div>
+            <div class="daily-row">
+              <span class="muted">Status</span>
+              <strong id="dailyStatusText">Available now</strong>
+            </div>
+            <div class="daily-row">
+              <span class="muted">Next unlock</span>
+              <span class="countdown" id="unlockCountdown">00:00:00</span>
+            </div>
+          </div>
+
+          <div class="score-box" style="margin-top: 14px;">
+            <div class="score-label">Current Score</div>
+            <div id="score" class="score-value">0</div>
+          </div>
+        </div>
+
+        <div class="buttons">
+          <button id="pushBtn" class="push-btn">Push</button>
+          <button id="bankBtn" class="bank-btn">Bank</button>
+        </div>
+
+        <div class="secondary-buttons">
+          <button id="startBtn" class="start-btn">Start Daily Run</button>
+          <button id="shareBtn" class="share-btn">Share Result</button>
+        </div>
+
+        <button id="restartBtn" class="restart-btn">Reset View</button>
+        <div id="shareStatus" class="share-status"></div>
+
+        <div class="result-card">
+          <div class="section-label">Run Result</div>
+          <div id="resultHeadline" class="result-headline">No run yet today</div>
+          <div class="result-row"><span class="muted">Final multiplier</span><strong id="resultMultiplier">—</strong></div>
+          <div class="result-row"><span class="muted">Outcome</span><strong id="resultOutcome">Waiting</strong></div>
+          <div class="result-row"><span class="muted">Run score</span><strong id="resultScore">—</strong></div>
+          <div class="result-row"><span class="muted">Performance</span><strong id="resultPercentile">—</strong></div>
+          <div id="challengeLine" class="challenge-line">Beat me.</div>
+        </div>
+
+        <div class="compare-card">
+          <div class="section-label">Today's Comparison</div>
+          <div class="compare-grid">
+            <div class="compare-row"><span class="muted">Average player</span><strong id="avgPlayerResult">2.10x</strong></div>
+            <div class="compare-row"><span class="muted">Top 10%</span><strong id="topTenResult">6.20x</strong></div>
+            <div class="compare-row"><span class="muted">Your estimate</span><strong id="playerEstimate">Waiting for run</strong></div>
+          </div>
+        </div>
+
+        <div class="details">
+          <div><strong>How it works:</strong> the multiplier rises over time. Press <strong>Push</strong> to accelerate it harder.</div>
+          <div><strong>One real shot daily:</strong> once today’s run ends, the next real run unlocks at your local midnight.</div>
+          <div id="lastResult"><strong>Last result:</strong> No rounds yet.</div>
+        </div>
+
+        <div class="footer-note">Single-file HTML game. Local-only persistence with localStorage.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEYS = {
+      stats: 'neonCrash.stats.v2',
+      daily: 'neonCrash.daily.v2',
+      streak: 'neonCrash.streak.v2'
+    };
+
+    const canvas = document.getElementById('chart');
+    const ctx = canvas.getContext('2d');
+
+    const multiplierEl = document.getElementById('multiplier');
+    const scoreEl = document.getElementById('score');
+    const messageEl = document.getElementById('message');
+    const statusPillEl = document.getElementById('statusPill');
+    const bestBankEl = document.getElementById('bestBank');
+    const roundsEl = document.getElementById('rounds');
+    const winsEl = document.getElementById('wins');
+    const streakEl = document.getElementById('streak');
+    const lastResultEl = document.getElementById('lastResult');
+
+    const dailyStatusTextEl = document.getElementById('dailyStatusText');
+    const unlockCountdownEl = document.getElementById('unlockCountdown');
+
+    const resultHeadlineEl = document.getElementById('resultHeadline');
+    const resultMultiplierEl = document.getElementById('resultMultiplier');
+    const resultOutcomeEl = document.getElementById('resultOutcome');
+    const resultScoreEl = document.getElementById('resultScore');
+    const resultPercentileEl = document.getElementById('resultPercentile');
+    const challengeLineEl = document.getElementById('challengeLine');
+
+    const avgPlayerResultEl = document.getElementById('avgPlayerResult');
+    const topTenResultEl = document.getElementById('topTenResult');
+    const playerEstimateEl = document.getElementById('playerEstimate');
+
+    const pushBtn = document.getElementById('pushBtn');
+    const bankBtn = document.getElementById('bankBtn');
+    const startBtn = document.getElementById('startBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const shareBtn = document.getElementById('shareBtn');
+    const shareStatusEl = document.getElementById('shareStatus');
+
+    let game = {};
+    let animationId = null;
+    let countdownInterval = null;
+    let shareStatusTimer = null;
+
+    const appState = {
+      stats: loadJSON(STORAGE_KEYS.stats, { rounds: 0, wins: 0, bestBank: 0 }),
+      daily: loadJSON(STORAGE_KEYS.daily, { lastPlayedDate: '', usedToday: false, lastRun: null }),
+      streak: loadJSON(STORAGE_KEYS.streak, { current: 0, lastPlayedDate: '' })
+    };
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? { ...fallback, ...JSON.parse(raw) } : fallback;
+      } catch (error) {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, value) {
+      localStorage.setItem(key, JSON.stringify(value));
+    }
+
+    function getLocalDateString(date = new Date()) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function getDateOffset(dateString, offsetDays) {
+      const [year, month, day] = dateString.split('-').map(Number);
+      const date = new Date(year, month - 1, day);
+      date.setDate(date.getDate() + offsetDays);
+      return getLocalDateString(date);
+    }
+
+    function msUntilNextMidnight() {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(24, 0, 0, 0);
+      return Math.max(0, next - now);
+    }
+
+    function formatCountdown(ms) {
+      const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+      const hours = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+      const minutes = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+      const seconds = String(totalSeconds % 60).padStart(2, '0');
+      return `${hours}:${minutes}:${seconds}`;
+    }
+
+    function refreshDailyAvailability() {
+      const today = getLocalDateString();
+      if (appState.daily.lastPlayedDate !== today) {
+        appState.daily.usedToday = false;
+        if (appState.daily.lastPlayedDate !== today) {
+          saveJSON(STORAGE_KEYS.daily, appState.daily);
+        }
+      }
+    }
+
+    function seedFromString(text) {
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i += 1) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return Math.abs(hash >>> 0);
+    }
+
+    function createSeededRandom(seed) {
+      let value = seed || 1;
+      return function random() {
+        value = (value * 1664525 + 1013904223) % 4294967296;
+        return value / 4294967296;
+      };
+    }
+
+    function getDailyComparisonModel() {
+      const seed = seedFromString(getLocalDateString());
+      const rand = createSeededRandom(seed);
+      const avg = +(1.95 + rand() * 0.65).toFixed(2);
+      const top10 = +(avg * (2.55 + rand() * 0.45)).toFixed(2);
+      return { avg, top10 };
+    }
+
+    function estimatePercentile(multiplier) {
+      const { avg, top10 } = getDailyComparisonModel();
+      let topPercent;
+
+      if (multiplier <= 1) {
+        topPercent = 100;
+      } else if (multiplier <= avg) {
+        const ratio = (multiplier - 1) / Math.max(0.01, (avg - 1));
+        topPercent = 100 - ratio * 45;
+      } else if (multiplier <= top10) {
+        const ratio = (multiplier - avg) / Math.max(0.01, (top10 - avg));
+        topPercent = 55 - ratio * 45;
+      } else {
+        const bonus = Math.min(8, (multiplier - top10) * 3.5);
+        topPercent = 10 - bonus;
+      }
+
+      topPercent = Math.max(1, Math.min(100, Math.round(topPercent)));
+      return {
+        topPercent,
+        label: `Top ${topPercent}% today`
+      };
+    }
+
+    function getPerformanceHeadline(run) {
+      if (!run) return 'No run yet today';
+      if (run.multiplier >= 8) return 'Monster run';
+      if (run.multiplier >= 5) return 'Huge bank';
+      if (run.multiplier >= 3) return run.banked ? 'Strong finish' : 'Painful miss';
+      if (run.multiplier >= 2) return run.banked ? 'Solid timing' : 'Close one';
+      return run.banked ? 'Safe cash out' : 'Early crash';
+    }
+
+    function getChallengeLine(run) {
+      if (!run) return 'Beat me.';
+      if (run.banked && run.multiplier >= 4) return 'Beat me. I dared it higher.';
+      if (run.banked) return 'Beat me. You can push this further.';
+      if (!run.banked && run.multiplier >= 3) return 'Beat me. I got greedy.';
+      return 'Beat me.';
+    }
+
+    function buildShareText(run) {
+      if (!run) {
+        return 'NEON CRASH\nNo result yet today\nBeat me.';
+      }
+      return [
+        'NEON CRASH',
+        `${run.multiplier.toFixed(2)}x today`,
+        run.percentileLabel,
+        'Beat me.'
+      ].join('\n');
+    }
+
+    function setShareStatus(text, isError = false) {
+      shareStatusEl.textContent = text;
+      shareStatusEl.style.color = isError ? 'var(--red)' : 'var(--muted)';
+      clearTimeout(shareStatusTimer);
+      shareStatusTimer = setTimeout(() => {
+        shareStatusEl.textContent = '';
+      }, 2400);
+    }
+
+    function resizeCanvas() {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      canvas.width = rect.width * ratio;
+      canvas.height = rect.height * ratio;
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function randomCrashPoint() {
+      return +((Math.random() * 5.6) + 1.35).toFixed(2);
+    }
+
+    // --- FEATURE: idle/daily-start game state ---
+    function createIdleGameState() {
+      return {
+        phase: appState.daily.usedToday ? 'locked' : 'idle',
+        banked: false,
+        crashed: false,
+        multiplier: 1,
+        growthRate: 0.22,
+        pushBoost: 0,
+        score: 0,
+        elapsed: 0,
+        crashAt: 4.2,
+        points: [{ x: 0, y: 1 }],
+        lastTime: performance.now(),
+        lastRun: appState.daily.lastRun || null
+      };
+    }
+
+    // --- FEATURE: daily run start ---
+    function startRealRun() {
+      refreshDailyAvailability();
+      if (appState.daily.usedToday) {
+        game.phase = 'locked';
+        updateAllUI();
+        return;
+      }
+
+      game = {
+        phase: 'live',
+        banked: false,
+        crashed: false,
+        multiplier: 1,
+        growthRate: 0.22,
+        pushBoost: 0,
+        score: 0,
+        elapsed: 0,
+        crashAt: randomCrashPoint(),
+        points: [{ x: 0, y: 1 }],
+        lastTime: performance.now(),
+        lastRun: appState.daily.lastRun || null
+      };
+
+      pushBtn.disabled = false;
+      bankBtn.disabled = false;
+      startBtn.disabled = true;
+      shareBtn.disabled = true;
+      setStatus('live', 'Live');
+      messageEl.textContent = 'Push to build the multiplier. Bank before it crashes.';
+      updateAllUI();
+      cancelAnimationFrame(animationId);
+      animationId = requestAnimationFrame(loop);
+    }
+
+    function setStatus(type, label) {
+      statusPillEl.className = `status-pill ${type}`;
+      statusPillEl.textContent = label;
+      multiplierEl.className = `multiplier ${type}`;
+    }
+
+    function persistStats() {
+      saveJSON(STORAGE_KEYS.stats, appState.stats);
+    }
+
+    function persistDaily() {
+      saveJSON(STORAGE_KEYS.daily, appState.daily);
+    }
+
+    function persistStreak() {
+      saveJSON(STORAGE_KEYS.streak, appState.streak);
+    }
+
+    // --- FEATURE: streak system ---
+    function updateStreakOnPlay(playDate) {
+      const previous = appState.streak.lastPlayedDate;
+      if (!previous) {
+        appState.streak.current = 1;
+      } else if (previous === playDate) {
+        return;
+      } else if (getDateOffset(previous, 1) === playDate) {
+        appState.streak.current += 1;
+      } else {
+        appState.streak.current = 1;
+      }
+      appState.streak.lastPlayedDate = playDate;
+      persistStreak();
+    }
+
+    // --- FEATURE: daily lock persistence ---
+    function consumeDailyRun(runSummary) {
+      const today = getLocalDateString();
+      appState.daily.lastPlayedDate = today;
+      appState.daily.usedToday = true;
+      appState.daily.lastRun = runSummary;
+      persistDaily();
+      updateStreakOnPlay(today);
+    }
+
+    function updateTopStatsUI() {
+      bestBankEl.textContent = `${appState.stats.bestBank.toFixed(2)}x`;
+      roundsEl.textContent = appState.stats.rounds;
+      winsEl.textContent = appState.stats.wins;
+      streakEl.textContent = `${appState.streak.current} day${appState.streak.current === 1 ? '' : 's'}`;
+    }
+
+    function updateScoreUI() {
+      const score = game.phase === 'banked'
+        ? game.score
+        : Math.max(0, Math.round((game.multiplier - 1) * 100));
+      scoreEl.textContent = score.toString();
+      multiplierEl.textContent = `${game.multiplier.toFixed(2)}x`;
+    }
+
+    function updateComparisonUI(lastRun = appState.daily.lastRun) {
+      const model = getDailyComparisonModel();
+      avgPlayerResultEl.textContent = `${model.avg.toFixed(2)}x`;
+      topTenResultEl.textContent = `${model.top10.toFixed(2)}x`;
+      playerEstimateEl.textContent = lastRun ? lastRun.percentileLabel : 'Waiting for run';
+    }
+
+    function updateResultUI(run = appState.daily.lastRun) {
+      if (!run) {
+        resultHeadlineEl.textContent = 'No run yet today';
+        resultMultiplierEl.textContent = '—';
+        resultOutcomeEl.textContent = 'Waiting';
+        resultScoreEl.textContent = '—';
+        resultPercentileEl.textContent = '—';
+        challengeLineEl.textContent = 'Beat me.';
+        return;
+      }
+
+      resultHeadlineEl.textContent = getPerformanceHeadline(run);
+      resultMultiplierEl.textContent = `${run.multiplier.toFixed(2)}x`;
+      resultOutcomeEl.textContent = run.banked ? 'Banked' : 'Crashed';
+      resultScoreEl.textContent = String(run.score);
+      resultPercentileEl.textContent = run.percentileLabel;
+      challengeLineEl.textContent = getChallengeLine(run);
+    }
+
+    function updateDailyUI() {
+      refreshDailyAvailability();
+      const available = !appState.daily.usedToday;
+
+      if (available) {
+        dailyStatusTextEl.textContent = 'Available now';
+        startBtn.disabled = game.phase === 'live';
+        if (game.phase === 'idle') {
+          setStatus('idle', 'Ready');
+          multiplierEl.className = 'multiplier idle';
+          messageEl.textContent = 'Your daily run is waiting. Hit start when you\'re ready.';
+        }
+      } else {
+        dailyStatusTextEl.textContent = 'Used for today';
+        startBtn.disabled = true;
+        if (game.phase !== 'live') {
+          game.phase = 'locked';
+          setStatus('locked', 'Locked');
+          messageEl.textContent = 'You used today\'s real run. Come back at midnight for the next one.';
+          multiplierEl.className = 'multiplier locked';
+        }
+      }
+    }
+
+    function updateAllUI() {
+      updateTopStatsUI();
+      updateScoreUI();
+      updateResultUI();
+      updateComparisonUI();
+      updateDailyUI();
+      shareBtn.disabled = !appState.daily.lastRun;
+    }
+
+    function createRunSummary(banked) {
+      const percentile = estimatePercentile(game.multiplier);
+      return {
+        multiplier: game.multiplier,
+        banked,
+        crashed: !banked,
+        score: banked ? Math.max(0, Math.round((game.multiplier - 1) * 100)) : 0,
+        percentileTop: percentile.topPercent,
+        percentileLabel: percentile.label,
+        playedAt: new Date().toISOString()
+      };
+    }
+
+    // --- FEATURE: stronger result UX ---
+    function finishRun(banked) {
+      const runSummary = createRunSummary(banked);
+
+      appState.stats.rounds += 1;
+      if (banked) {
+        appState.stats.wins += 1;
+        appState.stats.bestBank = Math.max(appState.stats.bestBank, game.multiplier);
+      }
+      persistStats();
+      consumeDailyRun(runSummary);
+
+      game.lastRun = runSummary;
+      appState.daily.lastRun = runSummary;
+
+      updateResultUI(runSummary);
+      updateComparisonUI(runSummary);
+      shareBtn.disabled = false;
+
+      if (banked) {
+        game.phase = 'banked';
+        game.banked = true;
+        game.score = runSummary.score;
+        setStatus('banked', 'Banked');
+        messageEl.textContent = `Locked in at ${game.multiplier.toFixed(2)}x. ${runSummary.percentileLabel}.`;
+        lastResultEl.innerHTML = `<strong>Last result:</strong> Banked ${runSummary.score} points at ${game.multiplier.toFixed(2)}x.`;
+      } else {
+        game.phase = 'crashed';
+        game.crashed = true;
+        game.score = 0;
+        setStatus('crashed', 'Crashed');
+        messageEl.textContent = `Crash at ${game.multiplier.toFixed(2)}x. ${runSummary.percentileLabel}.`;
+        lastResultEl.innerHTML = `<strong>Last result:</strong> Crashed at ${game.multiplier.toFixed(2)}x. Score lost.`;
+      }
+
+      pushBtn.disabled = true;
+      bankBtn.disabled = true;
+      startBtn.disabled = true;
+      updateAllUI();
+    }
+
+    function bankScore() {
+      if (game.phase !== 'live') return;
+      finishRun(true);
+    }
+
+    function crashGame() {
+      if (game.phase !== 'live') return;
+      finishRun(false);
+    }
+
+    function pushMultiplier() {
+      if (game.phase !== 'live') return;
+      game.pushBoost += 0.16;
+      multiplierEl.style.transform = 'scale(1.04)';
+      setTimeout(() => {
+        multiplierEl.style.transform = 'scale(1)';
+      }, 90);
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.04, (now - game.lastTime) / 1000);
+      game.lastTime = now;
+
+      if (game.phase === 'live') {
+        game.elapsed += dt;
+        game.pushBoost *= 0.93;
+        game.growthRate += dt * 0.018;
+        const delta = (game.growthRate + game.pushBoost) * dt;
+        game.multiplier += delta * (1 + game.multiplier * 0.18);
+
+        if (game.multiplier >= game.crashAt) {
+          game.multiplier = game.crashAt;
+          game.points.push({ x: game.elapsed, y: game.multiplier });
+          crashGame();
+        } else {
+          game.points.push({ x: game.elapsed, y: game.multiplier });
+        }
+
+        updateScoreUI();
+      }
+
+      drawChart();
+
+      if (game.phase === 'live') {
+        animationId = requestAnimationFrame(loop);
+      }
+    }
+
+    function drawChart() {
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = 22;
+      const innerW = w - pad * 2;
+      const innerH = h - pad * 2;
+
+      const maxX = Math.max(4, game.points[game.points.length - 1]?.x || 4);
+      const maxY = Math.max(3.5, game.crashAt + 0.5, game.multiplier + 0.5);
+
+      const toX = (x) => pad + (x / maxX) * innerW;
+      const toY = (y) => h - pad - (y / maxY) * innerH;
+
+      if (game.points.length > 1) {
+        ctx.beginPath();
+        game.points.forEach((point, index) => {
+          const x = toX(point.x);
+          const y = toY(point.y);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+
+        let stroke = 'rgba(67,243,255,0.95)';
+        if (game.phase === 'banked') stroke = 'rgba(89,255,177,0.95)';
+        if (game.phase === 'crashed') stroke = 'rgba(255,94,122,0.95)';
+        if (game.phase === 'locked') stroke = 'rgba(255,216,107,0.95)';
+
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 3;
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = stroke;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        const grad = ctx.createLinearGradient(0, pad, 0, h - pad);
+        grad.addColorStop(0, stroke.replace('0.95', '0.22'));
+        grad.addColorStop(1, 'rgba(0,0,0,0)');
+
+        ctx.beginPath();
+        game.points.forEach((point, index) => {
+          const x = toX(point.x);
+          const y = toY(point.y);
+          if (index === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        const finalPoint = game.points[game.points.length - 1];
+        ctx.lineTo(toX(finalPoint.x), h - pad);
+        ctx.lineTo(toX(game.points[0].x), h - pad);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        const lastX = toX(finalPoint.x);
+        const lastY = toY(finalPoint.y);
+        ctx.beginPath();
+        ctx.arc(lastX, lastY, 5, 0, Math.PI * 2);
+        ctx.fillStyle = stroke.includes('255,216,107') ? '#ffd86b' : stroke.includes('255,94,122') ? '#ff5e7a' : stroke.includes('89,255,177') ? '#59ffb1' : '#43f3ff';
+        ctx.shadowBlur = 18;
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    // --- FEATURE: share / clipboard fallback ---
+    async function shareResult() {
+      const run = appState.daily.lastRun;
+      if (!run) {
+        setShareStatus('Play a run first.', true);
+        return;
+      }
+
+      const text = buildShareText(run);
+      try {
+        if (navigator.share) {
+          await navigator.share({ text });
+          setShareStatus('Shared.');
+          return;
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          setShareStatus('Copied to clipboard.');
+          return;
+        }
+
+        throw new Error('Sharing unavailable');
+      } catch (error) {
+        if (error && error.name === 'AbortError') {
+          setShareStatus('Share canceled.', true);
+        } else {
+          setShareStatus('Could not share on this device.', true);
+        }
+      }
+    }
+
+    // --- FEATURE: restart without bypassing daily lock ---
+    function resetView() {
+      cancelAnimationFrame(animationId);
+      game = createIdleGameState();
+      game.lastTime = performance.now();
+      game.points = [{ x: 0, y: 1 }];
+      game.multiplier = appState.daily.lastRun ? appState.daily.lastRun.multiplier : 1;
+      if (!appState.daily.usedToday) {
+        game.multiplier = 1;
+        multiplierEl.className = 'multiplier idle';
+      }
+      pushBtn.disabled = true;
+      bankBtn.disabled = true;
+      updateAllUI();
+      drawChart();
+    }
+
+    function updateCountdown() {
+      refreshDailyAvailability();
+      unlockCountdownEl.textContent = formatCountdown(msUntilNextMidnight());
+      if (!appState.daily.usedToday) {
+        unlockCountdownEl.textContent = 'Ready now';
+      }
+      updateDailyUI();
+    }
+
+    function boot() {
+      refreshDailyAvailability();
+      resizeCanvas();
+      game = createIdleGameState();
+      updateAllUI();
+      drawChart();
+      pushBtn.disabled = true;
+      bankBtn.disabled = true;
+      shareBtn.disabled = !appState.daily.lastRun;
+      updateCountdown();
+      clearInterval(countdownInterval);
+      countdownInterval = setInterval(updateCountdown, 1000);
+
+      if (appState.daily.lastRun) {
+        lastResultEl.innerHTML = appState.daily.lastRun.banked
+          ? `<strong>Last result:</strong> Banked ${appState.daily.lastRun.score} points at ${appState.daily.lastRun.multiplier.toFixed(2)}x.`
+          : `<strong>Last result:</strong> Crashed at ${appState.daily.lastRun.multiplier.toFixed(2)}x. Score lost.`;
+      }
+    }
+
+    pushBtn.addEventListener('click', pushMultiplier);
+    bankBtn.addEventListener('click', bankScore);
+    startBtn.addEventListener('click', startRealRun);
+    restartBtn.addEventListener('click', resetView);
+    shareBtn.addEventListener('click', shareResult);
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+      drawChart();
+    });
+
+    boot();
+  </script>
+</body>
+</html>
